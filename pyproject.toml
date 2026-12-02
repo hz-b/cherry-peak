@@ -1,0 +1,136 @@
+[build-system]
+requires = [
+  "setuptools>=77",
+  "wheel",
+  "setuptools_scm[toml]>=7"
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cherry-peak"
+dynamic = ["version"]
+description = "Peak finding for scan data: max-finder strategies, convolution kernels, and harmonic peak evaluation."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Helmholtz-Zentrum Berlin" }
+]
+keywords = [
+  "scientific",
+  "instrumentation",
+  "beamline",
+  "undulator",
+  "harmonic",
+  "peak-finding",
+  "convolution",
+  "data-analysis",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: Physics",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+dependencies = [
+  "numpy>=1.24",
+  "pandas",
+  "scipy",
+]
+
+[project.scripts]
+cherry-peak-max = "cherry_peak.cli:main"
+
+[project.optional-dependencies]
+dev = [ "pytest", "pytest-cov", "hypothesis", "pyright", "pylint", "ruff", "bandit" ]
+# Debug plots (debug=True or HASMI_PLOT=1) use the kiwi-scan plotter.
+plot = [ "kiwi-scan>=0.6.1" ]
+
+[project.urls]
+Homepage = "https://github.com/hz-b/cherry-peak"
+Repository = "https://github.com/hz-b/cherry-peak"
+Issues = "https://github.com/hz-b/cherry-peak/issues"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+
+[tool.ruff]
+target-version = "py39"
+
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[tool.pylint.main]
+py-version = "3.11"
+
+[tool.pylint.similarities]
+min-similarity-lines = 10
+
+[tool.pylint.design]
+max-args = 6          # default 5: one extra slot for real domain parameters
+max-locals = 18       # default 15: headroom, but larger functions should be split
+max-returns = 8       # default 6: allows idiomatic guard clauses
+max-branches = 12     # default 12: unchanged, complexity signal
+max-statements = 50   # default 50: unchanged, complexity signal
+max-attributes = 7    # default 7: unchanged
+
+[tool.pylint.messages_control]
+disable = [
+    "all",
+]
+
+enable = [
+    ## Serious correctness problems
+    "E",
+    "F",
+
+    ## API/inheritance problems
+    "arguments-differ",
+
+    ## Enable for maintainablility checks by cathegory
+    "too-many-locals",
+    "too-many-statements",
+    "too-many-branches",
+    "too-many-return-statements",
+    "duplicate-code",
+
+    ## Keep suppressions clean
+    "useless-suppression",
+]
+
+[tool.pyright]
+include = ["src/cherry_peak"]
+extraPaths = ["src"]
+pythonVersion = "3.9"
+pythonPlatform = "Linux"
+typeCheckingMode = "basic"
+
+
+[tool.setuptools_scm]
+tag_regex = "^v?(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:\\+[A-Za-z0-9\\.]+)?)$"
+version_scheme = "no-guess-dev"
+local_scheme = "no-local-version"
+fallback_version = "0.0.0"
