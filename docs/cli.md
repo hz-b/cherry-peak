@@ -1,6 +1,6 @@
 # cherry-peak-max
 
-Read one scan from standard input and print its estimated peak position and height. Install the package with `python -m pip install .` from the project root. Run `cherry-peak-max --help` for the option list.
+Read one scan from standard input and print its estimated peak position and height. Run `cherry-peak-max --help` for the list of options.
 
 ## Find a peak in an energy scan
 
@@ -9,9 +9,9 @@ printf '898 0\n900 2\n902 8\n904 2\n906 0\n' > scan.txt
 cat scan.txt | cherry-peak-max
 ```
 
-The two fields on stdout are `peak_x peak_y`. For these five measurements the default Gaussian convolution reports a peak at **902 eV** with a **filtered height of approximately 4.09949**. The raw detector reading at 902 eV is 8.
+`cherry-peak-max` returns `peak_x peak_y`. For these five measurements the default Gaussian convolution reports a peak at **902 eV** with a **filtered height of approximately 4.09949**. The raw detector reading at 902 eV is 8.
 
-Input uses one of two layouts throughout the scan. Use whitespace between fields, one measurement per line. Blank lines and `#` comments are accepted.
+Two layouts are accepted as input. Use whitespace between fields, one measurement per line. Blank lines and `#` comments are accepted.
 
 | Fields | Interpretation |
 |---|---|
@@ -24,7 +24,7 @@ Input uses one of two layouts throughout the scan. Use whitespace between fields
 |---|---|
 | `convolution` (default) | Maximum of the signal convolved with the chosen kernel. Height is the response at that position. |
 | `xcorr` | Maximum of the cross-correlation with the chosen kernel and its response height. Useful for matching a measured reference profile. |
-| `argmax` | A local parabola refines an isolated interior maximum, giving a fitted position and height. An endpoint maximum uses the measured value. |
+| `argmax` | Use the peak and its two neighbors to estimate its position and height. If the peak is at either end, use the measured values. |
 | `cog` | Fractional center of gravity after baseline subtraction, with the signal height interpolated there. `--window N` limits the calculation to a window of N original samples around the strongest measurement. |
 
 With signal-only input, a fitted position can lie between row indices:
@@ -57,7 +57,7 @@ cherry-peak-max --kernel mexican_hat --sigma 1 --length 7 < scan.txt
 
 ## Use a custom kernel
 
-Write one coefficient per line in order of increasing physical offset. Adjacent coefficients are one original sample interval apart. The midpoint of the file defines offset zero, falling halfway between the central coefficients for an even-length kernel. Resampling preserves this spacing in physical units and normalizes the coefficients to a unit sum of absolute values. For a mixed-sign kernel, the response to a constant signal away from the edges is independent of scale.
+Write one coefficient per line in order of increasing physical offset. Adjacent coefficients are one original sample interval apart. The midpoint of the file defines offset zero, falling halfway between the central coefficients for an even-length kernel. Resampling preserves this spacing in physical units and normalizes the coefficients to a unit sum of absolute values. For a mixed-sign kernel, positive and negative weights partly cancel and cherry-peak preserves that balance so the filtered value stays the same when the scale changes. 
 
 ```sh
 printf '1\n2\n1\n' > kernel.txt
@@ -70,5 +70,6 @@ Here the normalized center coefficient is 0.5, so an isolated input of 8 gives a
 ## Edges and ties
 
 The filters treat the signal outside the measured interval as zero and search within the interval, including its endpoints. An exact plateau gives its midpoint. If separate peaks tie, the one at the lowest physical x wins in either scan direction. The rule applies to the signal for argmax and the response for the filter methods. A broad peak with a unique maximum retains its estimated position.
+
 
 [Python API](api.md) · [Project README](../README.md)

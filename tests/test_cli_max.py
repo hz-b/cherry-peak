@@ -64,6 +64,24 @@ class TestPeakCLI(unittest.TestCase):
                 self.assertEqual(output, "")
                 self.assertTrue(err.strip())
 
+    def test_ctrl_c_while_reading_stdin(self):
+        with patch("cherry_peak.cli._read_scan", side_effect=KeyboardInterrupt):
+            status, output, err = self.run_cli("")
+        self.assertEqual(status, 130)
+        self.assertEqual(output, "")
+        self.assertEqual(err.strip(), "cherry-peak-max: interrupted")
+
+    def test_output_error(self):
+        class ClosedPipe(io.StringIO):
+            def flush(self):
+                raise BrokenPipeError("broken pipe")
+
+        with redirect_stdout(ClosedPipe()), redirect_stderr(io.StringIO()) as err:
+            with patch("sys.stdin", io.StringIO("1\n")):
+                status = main(["--method", "argmax"])
+        self.assertEqual(status, 1)
+        self.assertEqual(err.getvalue().strip(), "cherry-peak-max: broken pipe")
+
     def test_rejects_invalid_option_combinations(self):
         for args in (("--method", "autocorr"), ("--method", "argmax", "--kernel", "gaussian"),
                      ("--sigma", "0"), ("--scale-factor", "0")):
