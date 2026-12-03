@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import warnings
 from collections.abc import Sequence
@@ -76,22 +77,34 @@ def _finder(method, kernel, kernel_file, scale_factor, window, **shape):
     return make_strategy(method, kernel=selected, window=window, scale_factor=scale_factor)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    """
-    Read a data from standard input and print its peak position and height.
-    Example usage:
-        cat scan.txt | cherry-peak-max
-    """
+def _run(argv: Optional[Sequence[str]]) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:
         finder = _finder(**vars(args))
         x, y = _read_scan(sys.stdin)
         peak = finder.find_max(x, y)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, OverflowError) as exc:
         parser.error(str(exc))
-    print(peak.peak_x, peak.peak_y)
+    try:
+        print(peak.peak_x, peak.peak_y, flush=True)
+    except OSError as exc:
+        # A failed stdout flush can be retried during interpreter shutdown.
+        if sys.stdout is sys.__stdout__ and sys.stdout is not None:
+            with open(os.devnull, "w", encoding="utf-8") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
+        print(f"cherry-peak-max: {exc}", file=sys.stderr)
+        return 1
     return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Read a scan from stdin and print its peak position and height."""
+    try:
+        return _run(argv)
+    except KeyboardInterrupt:
+        print("cherry-peak-max: interrupted", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
