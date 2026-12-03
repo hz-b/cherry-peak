@@ -55,7 +55,7 @@ else
     source .venv/bin/activate
     pip install --upgrade pip
     pip install build wheel
-    pip install -e .[dev]
+    pip install -e .[dev,plot]
 fi
 
 cd "$_cherry_peak_old_pwd"
