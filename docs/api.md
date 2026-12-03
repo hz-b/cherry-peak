@@ -23,7 +23,19 @@ Supply two nonempty, finite, one-dimensional arrays of equal length. The x coord
 
 ### Choose a strategy
 
-`make_strategy(name="convolution", *, kernel=None, scale_factor=1000, window=None)` returns a `MaxFinderStrategy`.
+`available_strategies()` lists the built-ins and all external finders loaded in this
+Python process. Add a directory to `CHERRY_PEAK_STRATEGY_PATH` to discover more
+finders. Restart Python to forget a loaded directory or pick up new or edited files in it.
+If another thread is loading extensions, a lookup can wait up to 10 seconds for
+the registry lock before raising `ValueError`. Built-in lookups skip discovery.
+
+Select an external finder with `make_strategy(name)` to use its own defaults. Pass
+`make_strategy(name, scale_factor=500)` to override the resolution if its constructor
+accepts the keyword. The scale factor must be a positive integer. An external finder
+that does not accept it raises `ValueError`. Omit the kernel and window or pass `None`.
+The [extension guide](max-finder-strategies.md) describes `@register_strategy` and the search path.
+
+`make_strategy(name="convolution", *, kernel=None, scale_factor=1000, window=None)` returns a `MaxFinderStrategy` with these defaults for built-in methods.
 
 | Name | Peak position | Meaning of `peak_y` |
 |---|---|---|
@@ -46,7 +58,7 @@ Import concrete classes from `cherry_peak.strategies`. In a signature, `*` marks
 | `CrossCorrelationStrategy(kernel, *, scale_factor=1, debug=False)` | Takes the same arguments as convolution and reverses the kernel when computing the response. |
 | `AutocorrelationStrategy()` | Takes no arguments. This historical strategy is available by direct construction. |
 
-**The scale default depends on the entry point.** Direct filter constructors use `scale_factor=1`. The `make_strategy()` factory and CLI use `1000`. To get the CLI defaults by direct construction, use `ConvolutionStrategy(GaussianKernel(), scale_factor=1000)` with `GaussianKernel` from `cherry_peak.kernels`.
+**The scale default depends on the entry point.** Direct filter constructors use `scale_factor=1`. For built-in filters, the `make_strategy()` factory and CLI use `1000`. To get the CLI defaults by direct construction, use `ConvolutionStrategy(GaussianKernel(), scale_factor=1000)` with `GaussianKernel` from `cherry_peak.kernels`.
 
 ### Read the result
 

@@ -20,6 +20,12 @@ Two layouts are accepted as input. Use whitespace between fields, one measuremen
 
 ## Choose a method
 
+Use `--method NAME` to select a finder from `CHERRY_PEAK_STRATEGY_PATH`.
+An external finder uses its own default resolution. Pass `--scale-factor 500` to
+override it if the finder accepts that option. An unsupported scale factor, kernel
+option, or window produces a configuration error. Bash completion suggests built-ins. Enter
+site-specific names directly. See the [extension guide](max-finder-strategies.md).
+
 | `--method` | Position and height |
 |---|---|
 | `convolution` (default) | Maximum of the signal convolved with the chosen kernel. Height is the response at that position. |
@@ -38,7 +44,7 @@ printf '9\n16\n15\n' | cherry-peak-max --method argmax
 
 The default Gaussian standard deviation is `max(1, 0.06 × number_of_data_rows)` in **original sample intervals**. For 50 rows at 2 eV per step, the default sigma is 3 intervals, or 6 eV. Set `--sigma` to choose another width.
 
-Filtering linearly subdivides each measured interval according to `--scale-factor S`. The default is 1000, so a 2 eV scan step gives a 0.002 eV working-grid step. Use `--scale-factor 1` to filter on the measured grid. Changing this factor preserves the kernel width in original sample units. Argmax and center of gravity estimate fractional positions directly on the original samples.
+Filtering linearly subdivides each measured interval according to `--scale-factor S`. The built-in filters default to 1000, so a 2 eV scan step gives a 0.002 eV working-grid step. Use `--scale-factor 1` to filter on the measured grid. Changing this factor preserves the kernel width in original sample units. Argmax and center of gravity estimate fractional positions directly on the original samples.
 
 | `--kernel` | Options |
 |---|---|

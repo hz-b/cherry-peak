@@ -76,14 +76,15 @@ class TestPeakCLI(unittest.TestCase):
             def flush(self):
                 raise BrokenPipeError("broken pipe")
 
-        with redirect_stdout(ClosedPipe()), redirect_stderr(io.StringIO()) as err:
-            with patch("sys.stdin", io.StringIO("1\n")):
-                status = main(["--method", "argmax"])
+        stdin = patch("sys.stdin", io.StringIO("1\n"))
+        with stdin, redirect_stdout(ClosedPipe()), redirect_stderr(io.StringIO()) as err:
+            status = main(["--method", "argmax"])
         self.assertEqual(status, 1)
         self.assertEqual(err.getvalue().strip(), "cherry-peak-max: broken pipe")
 
     def test_rejects_invalid_option_combinations(self):
-        for args in (("--method", "autocorr"), ("--method", "argmax", "--kernel", "gaussian"),
+        for args in (("--method", "center_of_gravity"), ("--method", "cross_correlation"),
+                     ("--method", "autocorr"), ("--method", "argmax", "--kernel", "gaussian"),
                      ("--sigma", "0"), ("--scale-factor", "0")):
             with self.subTest(args=args):
                 status, output, err = self.run_cli("1\n2\n1\n", *args)

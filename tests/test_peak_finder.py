@@ -7,6 +7,19 @@ from cherry_peak import make_kernel, make_strategy
 
 
 class TestPeakFinder(unittest.TestCase):
+    def test_builtin_method_names_and_aliases(self):
+        names = {
+            "argmax": "ArgmaxStrategy",
+            "cog": "CenterOfGravityStrategy",
+            "center_of_gravity": "CenterOfGravityStrategy",
+            "convolution": "ConvolutionStrategy",
+            "xcorr": "CrossCorrelationStrategy",
+            "cross_correlation": "CrossCorrelationStrategy",
+        }
+        for name, expected in names.items():
+            with self.subTest(name=name):
+                self.assertEqual(type(make_strategy(name)).__name__, expected)
+
     def test_default_width_tracks_each_scan_length(self):
         finder = make_strategy()
         for size in (9, 41):

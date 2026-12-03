@@ -5,10 +5,54 @@ In order to write a max finder, implement a class, that tells cherry-peak how to
 - Set the class attribute name to a short identifier, for example name = "my_peak_finder".
 - Implement find_max(self, x, y) to locate the peak and return a `MaxResult`.
 
+## Install and select a named finder
+
+Put @register_strategy above your class and give it a unique name.
+A finder can constructor can accept `scale_factor` but must work without arguments.
+Then, this class can directly be imported.
+
+From the source checkout, try the [absolute-peak example](../examples/strategies/absolute_peak.py).
+
+```sh
+export CHERRY_PEAK_STRATEGY_PATH="$PWD/examples/strategies"
+printf '900 0\n902 -8\n904 -8\n906 0\n' | cherry-peak-max --method absolute_peak
+# 903.0 8.0
+```
+
+In Python, `available_strategies()` lists the sorted canonical names and
+`make_strategy("absolute_peak")` selects this finder. Import both from `cherry_peak`.
+The factory calls your class without arguments unless the caller supplies a scale
+factor. To support this option, accept `scale_factor` as a keyword and give it a
+default. For example, a finder that delegates to convolution could use this constructor.
+
+```python
+def __init__(self, *, scale_factor=200):
+    self._finder = make_strategy("convolution", scale_factor=scale_factor)
+```
+
+This finder uses 200 subdivisions per measured interval by default. A caller can
+override it with `make_strategy(name, scale_factor=500)` or `--scale-factor 500`.
+The absolute-peak example has a no-argument constructor, so supplying a scale factor
+for it raises a configuration error. Kernel and window options are reserved for built-ins.
+
+List only trusted directories in `CHERRY_PEAK_STRATEGY_PATH`, separated by the platform path
+separator (`:` on Linux). Loading a module executes Python code. 
+Keep stdout quiet for CLI use.
+Directories are searched in configured order.
+Built-in finders work even if an extension folder is missing or broken. 
+In CHERRY_PEAK_STRATEGY_PATH, blank entries are ignored, ~ is interpreted as home folder. 
+
+Each directory can contain several public `.py` files and packages with `__init__.py`.
+Immediate entries load in sorted order. Names beginning with a dot or underscore are
+skipped during discovery. Packages can import their finders and helpers with relative
+imports, such as `from .finder import MyFinder`. Each root has its own import namespace.
+Reserve the four built-in names, their Python aliases and `autocorr`. Duplicate names,
+ambiguous module names, unreadable directories and failed imports produce an error.
+
 ## Inputs and result
 
 The generic finders accept two nonempty, finite, one-dimensional arrays of equal length. The scan coordinates `x` may increase or decrease on a uniform grid. For a signal without measured coordinates, use `np.arange(len(y))`. Keep both input arrays unchanged. 
-Each peak finder must check that its inputs are consitant, for example that every scan position has a matching signal value, raise `ValueError` for invalid scans. 
+Each finder checks its inputs directly or delegates to a validating built-in. Raise `ValueError` with the reason if the scan is unsupported.
 
 | Result field | What to return |
 |---|---|
@@ -29,9 +73,10 @@ This finder searches the absolute signal and reports its fitted magnitude as `pe
 from dataclasses import replace
 
 import numpy as np
-from cherry_peak import MaxFinderStrategy, MaxResult, make_strategy
+from cherry_peak import MaxFinderStrategy, MaxResult, make_strategy, register_strategy
 
 
+@register_strategy
 class AbsolutePeakStrategy(MaxFinderStrategy):
     """Locate the maximum of the absolute signal."""
 
@@ -77,6 +122,10 @@ assert (gap, peak_energy) == (6.1, 903.0)
 ```
 
 The analyzer calls this strategy and passes row numbers as `x` and intensity divided by ring current as `y`. 
+For separate peaks of equal magnitude, this finder selects the earlier acquisition row.
+On a descending scan from 906 to 900 eV with equal peaks at both ends, it therefore selects 906 eV.
+Calling the same finder directly with energy as `x` selects 900 eV.
+
 A zero ring current can leave a NaN in a partially valid scan. The example finder rejects that scan through argmax validation. 
 If your finder skips missing readings, preserve the original row numbers.
 

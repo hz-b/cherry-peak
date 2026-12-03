@@ -1,7 +1,10 @@
 # Contributing to cherry_peak
 
-Cherry-peak finds peaks in scan data: max-finder strategies, convolution kernels, and the
-harmonic peak evaluation. These guidelines are written for contributors and AI agents.
+Cherry-peak finds peaks in scan data using peak-finding strategies and convolution kernels. 
+For the harmonic analysis method and examples, 
+see the HASMI paper by A. Balzer et al. (ICALEPCS 2025, Eqs. 3–4 and Figs. 3–4).
+
+These guidelines are for contributors and AI agents.
 
 ## Making changes
 
@@ -15,23 +18,22 @@ harmonic peak evaluation. These guidelines are written for contributors and AI a
 ## Dependencies
 
 - Runtime dependencies are `numpy`, `pandas`, and `scipy`. Do not import EPICS, kiwi-scan,
-  seq-quince, or matplotlib at module level. `tests/test_dependencies.py` checks this.
-- Beamline logic (PVs, scans, state machines, YAML configuration) belongs in
-  [mango-go](https://github.com/hz-b/mango-go), not here.
-- Optional features import their package on demand and degrade without it,
-  like the debug plots in `src/cherry_peak/utils.py`.
+  seq-quince, or matplotlib at module level.
+- Optional features import their package on demand. 
+  If the package is missing, cherry-peak can still do its main job.
 
 ## Strategies and kernels
 
-- Strategies are located in `src/cherry_peak/strategies.py`. Follow `MaxFinderStrategy`:
-  `find_max(x, y)` returns a `MaxResult` and does not modify its inputs.
-- Kernels are located in `src/cherry_peak/kernels.py`. The generic finder uses
-  `Kernel.sampled(n, scale_factor)` at the selected working-grid spacing. Preserve
-  support in original sample units and center the origin between the two ends.
-  For existing subclasses implementing only `array(x)`, pass the physical working grid.
-- `HarmonicAnalyzer` in `src/cherry_peak/ha_core.py` maps `MaxFinderMethod` values to strategies.
-  The `GAUSSIAN` and `CUSTOM` methods keep the legacy upsampling behavior, which the parity tests compare.
-- Logging: lazy formatting, and no output in per-sample loops.
+- MaxFinderStrategy.find_max(x, y) must return a MaxResult and leave both input arrays unchanged.
+- Kernel.sampled(n, scale_factor) samples the kernel at the requested spacing. 
+  Keep its width in original sample intervals as the scale changes, and place its origin halfway between its ends.
+- If an existing kernel implements only array(x), pass it the physical x coordinates of the working grid.
+
+## Extensions
+
+Read the existing documents on how to write a finder and how to test it, see
+- [Acceptance test and contract](docs/strategy-extensions-atdd.md) 
+- [Max finder strategies](docs/max-finder-strategies.md)
 
 ## Validation
 
@@ -46,16 +48,11 @@ make lint && make test
 Unittests are located in tests. Use unittest.TestCase with synthetic data.
 Tests must not open plot windows or write files outside a temporary directory.
 
-## Notes
-
-- Code must run on Python 3.8: no `match`, no `list[int]` at runtime, no parenthesized context managers, no `str.removeprefix`.
-  Check both syntax and standard-library availability.
-- Verify the change. Add focused tests.
-
 
 ## Code design guidelines
 
-Pylint limits are set in `pyproject.toml`. They are guardrails, not targets.
+Pylint warns when a function has many variables, arguments, or branches. 
+The limits are set in `pyproject.toml`. They are guardrails, not targets.
 
 **Do not raise limits to silence a warning.** If a function trips a limit,
 first ask whether it does more than one job, and split it if so.
@@ -78,8 +75,3 @@ first ask whether it does more than one job, and split it if so.
   project-wide, unless the whole project agrees on it in a discussion.
 - Every suppression should be narrow and, where the reason isn't obvious, explained in a comment.
 
-**When an AI assistant writes code for this project**
-- Ask it to keep functions focused and to split any function that exceeds the limits
-  instead of adding a suppression.
-- Review generated code for unnecessary intermediate variables and wrapper
-  objects created only to reduce argument counts.

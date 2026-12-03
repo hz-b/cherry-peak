@@ -11,7 +11,13 @@ from typing import Optional, TextIO
 import numpy as np
 
 from .kernels import make_kernel
-from .strategies import DEFAULT_SCALE_FACTOR, make_strategy
+from .strategies import (
+    BUILTIN_METHODS,
+    DEFAULT_SCALE_FACTOR,
+    METHOD_ALIASES,
+    _make_external_strategy,
+    make_strategy,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -19,10 +25,12 @@ def _parser() -> argparse.ArgumentParser:
         prog="cherry-peak-max",
         description="Read whitespace-separated y or x y rows from stdin and print peak_x peak_y.",
     )
-    parser.add_argument("--method", choices=("convolution", "xcorr", "argmax", "cog"),
-                        default="convolution", help="peak finder (default: convolution)")
-    parser.add_argument("--scale-factor", type=int, default=DEFAULT_SCALE_FACTOR,
-                        help="subdivisions per measured interval (default: %(default)s)")
+    builtins = ", ".join(sorted(BUILTIN_METHODS))
+    parser.add_argument("--method", default="convolution", metavar="NAME",
+                        help=f"peak finder ({builtins}, or an external name; default: convolution)")
+    parser.add_argument("--scale-factor", type=int, default=argparse.SUPPRESS,
+                        help=f"subdivisions per measured interval (built-in default: {DEFAULT_SCALE_FACTOR}). "
+                             "External finders can supply their own default.")
     parser.add_argument("--window", type=int, help="center-of-gravity window in original samples")
     group = parser.add_argument_group("kernel options (widths in original samples)")
     group.add_argument("--kernel", choices=("gaussian", "boxcar", "mexican_hat",
@@ -61,8 +69,14 @@ def _read_scan(stream: TextIO) -> tuple[np.ndarray, np.ndarray]:
     raise ValueError("expected one signal column or two columns (x y)")
 
 
-def _finder(method, kernel, kernel_file, scale_factor, window, **shape):
+def _finder(method, kernel, kernel_file, window, scale_factor=None, **shape):
+    if method in METHOD_ALIASES:
+        raise ValueError(f"Use --method {METHOD_ALIASES[method]} for {method!r}")
+    options = {} if scale_factor is None else {"scale_factor": scale_factor}
     parameters = {name: value for name, value in shape.items() if value is not None}
+    if method not in BUILTIN_METHODS:
+        unsupported = kernel is not None or kernel_file is not None or window is not None or bool(parameters)
+        return _make_external_strategy(method, unsupported, **options)
     if kernel_file is not None:
         with kernel_file.open(encoding="utf-8") as stream:
             coefficients = _rows(stream)
@@ -74,7 +88,7 @@ def _finder(method, kernel, kernel_file, scale_factor, window, **shape):
     selected = None
     if kernel or parameters:
         selected = make_kernel(kernel or "gaussian", **parameters)
-    return make_strategy(method, kernel=selected, window=window, scale_factor=scale_factor)
+    return make_strategy(method, kernel=selected, window=window, **options)
 
 
 def _run(argv: Optional[Sequence[str]]) -> int:

@@ -1,16 +1,23 @@
 """ Peak finders for uniformly spaced one-dimensional scan data. """
 from __future__ import annotations
 
+import logging
 import os
 from abc import ABC, abstractmethod
 from enum import Enum
 from math import fsum
+from threading import RLock, current_thread
 
 import numpy as np
 from scipy.signal import choose_conv_method, convolve
 
 from . import utils
 from .datamodels import MaxResult
+from .extensions import (
+    StrategyExtensionError,
+    StrategyExtensionLoader,
+    _constructor_signature,
+)
 from .kernels import Kernel, _positive_int, _sample_kernel_for_scan, make_kernel
 
 DEFAULT_SCALE_FACTOR = 1000
@@ -393,23 +400,83 @@ class AutocorrelationStrategy(MaxFinderStrategy):
         return MaxResult(i, float(x[i]), float(y[i]), score=float(response[i]), method=self.name)
 
 
+BUILTIN_METHODS = frozenset(("argmax", "cog", "convolution", "xcorr"))
+METHOD_ALIASES = {"center_of_gravity": "cog", "cross_correlation": "xcorr"}
+_RESERVED_NAMES = {name: f"reserved built-in {name!r}" for name in BUILTIN_METHODS}
+_RESERVED_NAMES.update({alias: f"reserved alias for {name!r}" for alias, name in METHOD_ALIASES.items()})
+_RESERVED_NAMES["autocorr"] = "reserved historical AutocorrelationStrategy"
+_extension_loader = StrategyExtensionLoader()
+_registry_lock = RLock()
+_DISCOVERY_WAIT_SECONDS = 10.0
+logger = logging.getLogger(__name__)
+
+
+def _load_external_strategies() -> dict[str, type[MaxFinderStrategy]]:
+    """Wait for other imports to finish, then load newly configured folders."""
+    # An importing extension may itself be waiting for this worker to finish.
+    if not _registry_lock.acquire(timeout=_DISCOVERY_WAIT_SECONDS):
+        logger.debug("Thread %s timed out after %g seconds waiting for strategy discovery",
+                     current_thread().name, _DISCOVERY_WAIT_SECONDS)
+        raise StrategyExtensionError(
+            f"Timed out after {_DISCOVERY_WAIT_SECONDS:g} seconds waiting for strategy discovery"
+        )
+    try:
+        return _extension_loader.load(_RESERVED_NAMES)
+    finally:
+        _registry_lock.release()
+
+
+def available_strategies() -> list[str]:
+    """Discover extensions and list canonical method names in sorted order."""
+    return sorted(BUILTIN_METHODS.union(_load_external_strategies()))
+
+
+class _DefaultScale(Enum):
+    OMITTED = "omitted"
+
+
+def _make_external_strategy(name: str, unsupported_options: bool, *,
+                            scale_factor: int | _DefaultScale = _DefaultScale.OMITTED) -> MaxFinderStrategy:
+    extensions = _load_external_strategies()
+    cls = extensions.get(name)
+    if cls is None:
+        available = ", ".join(sorted(BUILTIN_METHODS.union(extensions)))
+        raise StrategyExtensionError(f"Unknown max-finder method {name!r}. Available: {available}")
+    if unsupported_options:
+        raise StrategyExtensionError(f"External method {name!r} does not accept kernel or window options")
+    options = {}
+    if scale_factor is not _DefaultScale.OMITTED:
+        options["scale_factor"] = _positive_int(scale_factor, "scale_factor")
+        try:
+            _constructor_signature(cls).bind(**options)
+        except TypeError as exc:
+            raise StrategyExtensionError(f"External method {name!r} does not accept scale_factor") from exc
+    try:
+        return cls(**options)
+    except (Exception, SystemExit) as exc:
+        raise StrategyExtensionError(f"Cannot construct strategy {name!r}: {exc}") from exc
+
+
 def make_strategy(name: str = "convolution", *, kernel: Kernel | None = None,
-                  scale_factor: int = DEFAULT_SCALE_FACTOR, window: int | None = None) -> MaxFinderStrategy:
-    """ Build a generic finder. Filter widths use original sample intervals. """
-    scale_factor = _positive_int(scale_factor, "scale_factor")
-    if name not in ("cog", "center_of_gravity") and window is not None:
+                  scale_factor: int | _DefaultScale = _DefaultScale.OMITTED,
+                  window: int | None = None) -> MaxFinderStrategy:
+    """Build a fresh finder. External names select a class with its own defaults."""
+    name = METHOD_ALIASES.get(name, name)
+    if name not in BUILTIN_METHODS:
+        return _make_external_strategy(name, kernel is not None or window is not None, scale_factor=scale_factor)
+    scale = DEFAULT_SCALE_FACTOR if scale_factor is _DefaultScale.OMITTED else scale_factor
+    scale = _positive_int(scale, "scale_factor")
+    if name != "cog" and window is not None:
         raise ValueError("window is supported only for cog")
-    if name in ("convolution", "xcorr", "cross_correlation"):
+    if name in ("convolution", "xcorr"):
         if kernel is None:
             kernel = make_kernel("gaussian")
         if not isinstance(kernel, Kernel):
             raise TypeError("kernel must be a Kernel instance")
         cls = ConvolutionStrategy if name == "convolution" else CrossCorrelationStrategy
-        return cls(kernel, scale_factor=scale_factor)
+        return cls(kernel, scale_factor=scale)
     if kernel is not None:
         raise ValueError(f"method {name!r} does not accept a kernel")
     if name == "argmax":
         return ArgmaxStrategy()
-    if name in ("cog", "center_of_gravity"):
-        return CenterOfGravityStrategy(window)
-    raise ValueError(f"unknown max-finder method {name!r}")
+    return CenterOfGravityStrategy(window)
