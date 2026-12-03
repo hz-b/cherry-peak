@@ -1,0 +1,34 @@
+_cherry_peak_max()
+{
+    local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} word
+    local -a choices
+    COMPREPLY=()
+
+    # With Bash's default word breaks, --method=arg becomes three words.
+    if [[ $cur == '=' ]]; then
+        cur=''
+    elif [[ $prev == '=' ]] && (( COMP_CWORD >= 2 )); then
+        prev=${COMP_WORDS[COMP_CWORD-2]}
+    fi
+
+    case $prev in
+        --method)      choices=(convolution xcorr argmax cog) ;;
+        --kernel)      choices=(gaussian boxcar mexican_hat pearson_vi pearson_vii custom) ;;
+        --orientation) choices=(left right) ;;
+        --kernel-file|'<'|'>')
+            compopt -o default
+            return 0 ;;
+        --scale-factor|--window|--sigma|--length|--width|--fwhm|--m|--alpha|--beta|--scale)
+            return 0 ;;
+        *)
+            choices=(-h --help --method --scale-factor --window --kernel --kernel-file
+                     --sigma --length --width --fwhm --m --alpha --beta --orientation --scale) ;;
+    esac
+
+    for word in "${choices[@]}"; do
+        [[ $word == "$cur"* ]] && COMPREPLY+=("$word")
+    done
+    return 0
+}
+
+complete -F _cherry_peak_max cherry-peak-max
