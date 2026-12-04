@@ -32,7 +32,7 @@ These guidelines are for contributors and AI agents.
 ## Extensions
 
 Read the existing documents on how to write a finder and how to test it, see
-- [Acceptance test and contract](docs/strategy-extensions-atdd.md) 
+- [Acceptance test and contract](docs/cherry-peak-extension-atdd.md) 
 - [Max finder strategies](docs/max-finder-strategies.md)
 
 ## Validation
